@@ -5,11 +5,6 @@ mod writer;
 pub use reader::BitReader;
 pub use writer::BitWriter;
 
-pub struct BitField {
-    val: u32,
-    len: usize,
-}
-
 pub struct PacketSchema<'a> {
     fields: &'a [(FieldName, usize)],
 }
@@ -39,7 +34,7 @@ impl<'a> PacketSchema<'a> {
     }
 }
 
-#[derive(Debug, Eq, PartialEq, Clone)]
+#[derive(Debug, Eq, PartialEq)]
 pub enum FieldName {
     IsJumping,
     IsPremium,

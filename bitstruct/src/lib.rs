@@ -1,3 +1,3 @@
 mod io;
 
-pub use io::{BitField, BitReader, BitWriter};
+pub use io::{BitReader, BitWriter};

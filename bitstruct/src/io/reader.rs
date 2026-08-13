@@ -1,42 +1,39 @@
 use util::mask;
 
-use crate::io::{
-    FieldName, PacketSchema,
-    shared::{self, BufferProgress},
-};
+use crate::io::{FieldName, PacketSchema, shared::BufferProgress};
 
 pub struct BitReader<'a> {
-    schema: &'a PacketSchema<'a>,
-    buffer: Vec<u32>,
+    packet_schema: &'a PacketSchema<'a>,
+    buffer: Vec<u8>,
     bits_acc: usize,
 }
 
 impl<'a> BitReader<'a> {
-    pub fn new(buffer: Vec<u32>, schema: &'a PacketSchema) -> Self {
+    pub fn new(buffer: Vec<u8>, packet_schema: &'a PacketSchema) -> Self {
         let bits_acc: usize = 0;
-        BitReader { schema, buffer, bits_acc }
+        BitReader { packet_schema, buffer, bits_acc }
     }
 
-    fn read(&mut self, field_name: &FieldName) -> u32 {
+    pub fn read(&mut self, field_name: &FieldName) -> u32 {
         let (_, field_len) = self
-            .schema
+            .packet_schema
             .find_field_or_panic(field_name);
 
-        let prog = shared::BufferProgress::calc(self.bits_acc, field_len);
+        let prog = BufferProgress::calc(self.bits_acc, field_len);
 
         if prog.ovf_len > 0 {
             self.read_ovf(&prog)
         } else {
             self.bits_acc += field_len;
-            (self.buffer[prog.ind] >> prog.ofs) & mask(field_len)
+            ((self.buffer[prog.ind] >> prog.ofs) as u32) & mask(field_len)
         }
     }
 
     fn read_ovf(&mut self, prog: &BufferProgress) -> u32 {
-        let rem = (self.buffer[prog.ind] >> prog.ofs) & mask(&prog.rem_len);
+        let rem = ((self.buffer[prog.ind] >> prog.ofs) as u32) & mask(&prog.rem_len);
         let ovf = {
             let len = if prog.ovf_len > 8 { 8 } else { prog.ovf_len };
-            self.buffer[prog.ind + 1] & mask(&len)
+            (self.buffer[prog.ind + 1] as u32) & mask(&len)
         };
         let merge = (ovf << prog.rem_len) | rem;
         let field_len = prog.rem_len + prog.ovf_len;
@@ -48,7 +45,7 @@ impl<'a> BitReader<'a> {
 
             let prog = {
                 let field_len = field_len - read_len;
-                shared::BufferProgress::calc(self.bits_acc, &field_len)
+                BufferProgress::calc(self.bits_acc, &field_len)
             };
 
             (self.read_ovf(&prog) << read_len) | merge
@@ -224,7 +221,7 @@ mod tests {
     }
 
     #[test]
-    fn read_misc_u32() -> Result<(), String> {
+    fn read_misc_u8() -> Result<(), String> {
         let field_schemas = &[(FieldName::Boss, 32)];
         let field_values = &[(FieldName::Boss, 20)];
 

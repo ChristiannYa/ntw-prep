@@ -2,21 +2,21 @@ use crate::io::{FieldName, PacketSchema, shared::BufferProgress};
 use util::mask;
 
 pub struct BitWriter<'a> {
-    schema: &'a PacketSchema<'a>,
-    buffer: Vec<u32>,
+    packet_schema: &'a PacketSchema<'a>,
+    buffer: Vec<u8>,
     bits_acc: usize,
 }
 
 impl<'a> BitWriter<'a> {
-    pub fn new(schema: &'a PacketSchema) -> Self {
-        let buffer: Vec<u32> = vec![];
+    pub fn new(packet_schema: &'a PacketSchema) -> Self {
+        let buffer: Vec<u8> = vec![];
         let bits_acc = 0;
-        BitWriter { schema, buffer, bits_acc }
+        BitWriter { packet_schema, buffer, bits_acc }
     }
 
     pub fn write(&mut self, field_name: &FieldName, field_val: &u32) {
         let (_, field_len) = self
-            .schema
+            .packet_schema
             .find_field_or_panic(field_name);
 
         let prog = BufferProgress::calc(self.bits_acc, field_len);
@@ -30,7 +30,7 @@ impl<'a> BitWriter<'a> {
         if *field_len > prog.rem_len {
             self.write_ovf(field_val, field_len, &prog);
         } else {
-            self.buffer[prog.ind] |= field_val << prog.ofs;
+            self.buffer[prog.ind] |= (*field_val as u8) << prog.ofs;
             self.bits_acc += field_len;
         }
     }
@@ -41,7 +41,7 @@ impl<'a> BitWriter<'a> {
         field_len: &usize,
         prog: &BufferProgress,
     ) {
-        let field_rem = field_val & mask(&prog.rem_len);
+        let field_rem = (field_val & mask(&prog.rem_len)) as u8;
         let field_ovf = (field_val >> prog.rem_len) & mask(&prog.ovf_len);
 
         self.buffer[prog.ind] |= field_rem << prog.ofs;
@@ -56,11 +56,11 @@ impl<'a> BitWriter<'a> {
             self.write_ovf(&field_ovf, &prog_ovf_len, &prog);
         } else {
             self.bits_acc += field_len;
-            self.buffer.push(field_ovf);
+            self.buffer.push(field_ovf as u8);
         }
     }
 
-    pub fn into_buffer(self) -> Vec<u32> { self.buffer }
+    pub fn into_buffer(self) -> Vec<u8> { self.buffer }
 }
 
 #[cfg(test)]
@@ -78,7 +78,7 @@ mod tests {
 
         for (field_name, field_val) in fields.iter() {
             let (_, field_len) = writer
-                .schema
+                .packet_schema
                 .find_field_or_panic(field_name);
 
             let field_as_bits_str = format!("{field_val:0field_len$b}");

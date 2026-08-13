@@ -26,17 +26,6 @@ impl BufferProgress {
 }
 
 impl<'a> PacketSchema<'a> {
-    fn pos_of(&self, field_name: &FieldName) -> Option<usize> {
-        let mut field_pos = 0;
-        for (field_iter_name, field_iter_len) in self.fields {
-            if *field_iter_name == *field_name {
-                return Some(field_pos);
-            }
-            field_pos += field_iter_len;
-        }
-        None
-    }
-
     pub fn find_field_or_panic(&self, field_name: &FieldName) -> &(FieldName, usize) {
         let Some(val) = self
             .fields
@@ -46,6 +35,6 @@ impl<'a> PacketSchema<'a> {
             panic!("Field '{:?}' not found", field_name);
         };
 
-        &val
+        val
     }
 }
